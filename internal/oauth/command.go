@@ -184,34 +184,39 @@ func status(args []string, be backend.Backend) int {
 		errf("oauth: credential %q is not an OAuth entry", key)
 		return exitError
 	}
+	// refresh token 自体の期限が切れていれば access の有無に関わらず再認証が
+	// 必要（refresh を投げても invalid_grant になるだけ）。事前に判定する。
+	if !entry.RefreshExpiresAt.IsZero() && time.Now().After(entry.RefreshExpiresAt) {
+		writeJSON(statusResponse(key, entry, "reauth_required"))
+		return 0
+	}
 	// access が空（最小化エントリ・非永続）か失効済みなら refresh を試みる。
 	// 失敗時は再認証が必要と報告する。
 	if entry.Access == "" || (!entry.ExpiresAt.IsZero() && time.Now().After(entry.ExpiresAt)) {
 		if _, err := ob.ForceRefresh(context.Background(), key); err != nil {
 			if errors.Is(err, ErrReauthRequired) || errors.Is(err, ErrInvalidGrant) {
-				writeJSON(map[string]any{
-					"key":                key,
-					"provider":           entry.Provider,
-					"scopes":             entry.Scopes,
-					"expires_at":         formatTime(entry.ExpiresAt),
-					"refresh_expires_at": formatTime(entry.RefreshExpiresAt),
-					"status":             "reauth_required",
-				})
+				writeJSON(statusResponse(key, entry, "reauth_required"))
 				return 0
 			}
 			errf("%v", err)
 			return exitError
 		}
 	}
-	writeJSON(map[string]any{
+	writeJSON(statusResponse(key, entry, "valid"))
+	return 0
+}
+
+// statusResponse は oauth status の JSON 出力を組み立てる。
+// token 値は含めない（key/provider/期限/status のみ）。
+func statusResponse(key string, entry *OAuthEntry, status string) map[string]any {
+	return map[string]any{
 		"key":                key,
 		"provider":           entry.Provider,
 		"scopes":             entry.Scopes,
 		"expires_at":         formatTime(entry.ExpiresAt),
 		"refresh_expires_at": formatTime(entry.RefreshExpiresAt),
-		"status":             "valid",
-	})
-	return 0
+		"status":             status,
+	}
 }
 
 // providers は設定済みプロバイダの名前と token_url の一覧を JSON 配列で

@@ -224,3 +224,23 @@ func TestRefreshIfNeededは失効していたらrefreshしてtrueを返す(t *te
 		t.Errorf("refresh called %d times, want 1", calls)
 	}
 }
+
+// refresh token の期限が切れていれば token endpoint へ投げずに
+// ErrReauthRequired を返す。
+func TestRefreshはrefreshToken期限切れでErrReauthRequiredを返す(t *testing.T) {
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		fmt.Fprint(w, `{"access_token":"new"}`)
+	}))
+	t.Cleanup(srv.Close)
+	p := Provider{Name: "google", TokenURL: srv.URL, Refreshable: true}
+	entry := &OAuthEntry{Provider: "google", Refresh: "refresh-1", RefreshExpiresAt: time.Now().Add(-1 * time.Minute)}
+	err := Refresh(context.Background(), srv.Client(), p, entry)
+	if !errors.Is(err, ErrReauthRequired) {
+		t.Fatalf("err = %v, want ErrReauthRequired", err)
+	}
+	if called {
+		t.Error("token endpoint was called for an expired refresh token")
+	}
+}

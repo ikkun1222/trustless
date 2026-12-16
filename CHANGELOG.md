@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.2] - 2026-12-17
 
 ### Security
 
@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `oauth status` now reports `reauth_required` when the refresh token itself
+  has expired (`refresh_expires_at`). Previously an entry whose access token was
+  still present but whose refresh token had expired was reported as `valid`.
+  `Refresh` also fails fast with `ErrReauthRequired` instead of calling the
+  token endpoint when the refresh token is expired.
 - `dlp scrub-db` / `dlp scrub-text`: run SQLite statements from stdin instead of
   argv. Linux caps a single argument at 128 KiB (`MAX_ARG_STRLEN`) and rewritten
   values are hex-encoded (2x), so one value larger than 64 KiB aborted the whole
@@ -131,5 +136,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: `go test ./... -race` + `go vet`; release automation with
   multi-arch binaries and SHA256SUMS.
 
-[Unreleased]: https://github.com/ikkun1222/trustless/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ikkun1222/trustless/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/ikkun1222/trustless/releases/tag/v0.5.2
 [0.5.0]: https://github.com/ikkun1222/trustless/releases/tag/v0.5.0

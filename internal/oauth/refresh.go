@@ -57,6 +57,11 @@ func Refresh(ctx context.Context, client *http.Client, provider Provider, entry 
 	if !provider.Refreshable {
 		return nil
 	}
+	// refresh token の期限が切れていれば token endpoint に投げる前に
+	// 再認証が必要と返す（結果は必ず invalid_grant）。
+	if !entry.RefreshExpiresAt.IsZero() && time.Now().After(entry.RefreshExpiresAt) {
+		return fmt.Errorf("oauth: refresh token expired: %w", ErrReauthRequired)
+	}
 	reqBody, contentType, err := refreshRequestBody(provider, entry)
 	if err != nil {
 		return err

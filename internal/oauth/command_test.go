@@ -425,3 +425,32 @@ func TestCommandは不明なサブコマンドでusageを返しexit1する(t *te
 		t.Errorf("stderr = %q, want usage", c.stderr.String())
 	}
 }
+
+// status は refresh token 自体の期限（RefreshExpiresAt）が切れたエントリを
+// access の有無に関わらず reauth_required と報告する。force refresh を試みない。
+func TestCommandのstatusはrefreshToken期限切れでreauthRequiredを返す(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("token endpoint must not be called when refresh token is expired")
+		fmt.Fprint(w, `{"access_token":"access-2","expires_in":3600}`)
+	}))
+	t.Cleanup(srv.Close)
+	cfg := cmdConfig(srv)
+	mb := newCmdMemBackend()
+	mb.putRaw("key-1", cmdEntry(t, &OAuthEntry{
+		Provider:         "google",
+		Access:           "access-1",
+		Refresh:          "refresh-1",
+		RefreshExpiresAt: time.Now().Add(-1 * time.Minute),
+	}))
+	ob := NewBackend(mb, ProvidersFromConfig(cfg)).(*OAuthBackend)
+	code, out := runCmd(t, []string{"status", "key-1"}, ob, cfg)
+	if code != 0 {
+		t.Fatalf("status exit code = %d, want 0 (stdout: %s)", code, out)
+	}
+	if !strings.Contains(out, `"status":"reauth_required"`) {
+		t.Errorf("stdout = %q, want status reauth_required", out)
+	}
+	if strings.Contains(out, "access-1") || strings.Contains(out, "refresh-1") {
+		t.Errorf("stdout = %q, must not contain token values", out)
+	}
+}
