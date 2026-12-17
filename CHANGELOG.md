@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.3] - 2026-12-17
+
+### Security
+
+- Rebuild with Go 1.27.5 to fix 5 reachable standard-library vulnerabilities:
+  GO-2026-7052 (excessive CPU in `ReverseProxy` trailer forwarding),
+  GO-2026-7051 (excessive CPU in `net/http` IDNA processing), GO-2026-7049
+  (HTTPS proxy HTTP/2 connections pooled under the target authority),
+  GO-2026-7038 (`encoding/json` excessive memory on unused errors) and
+  GO-2026-7037 (excessive allocations in media type parsing). The `go` directive
+  in `go.mod`, `.tool-versions`, and both CI workflows are raised to 1.27.5, so
+  release binaries are built with the fixed standard library.
+
 ## [0.5.2] - 2026-12-17
 
 ### Security
